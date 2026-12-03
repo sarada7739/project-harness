@@ -1,0 +1,4 @@
+interface:
+  display_name: "プロジェクト検証ハーネス"
+  short_description: "新規・既存の案件に検証ハーネスを導入し、最初の合格条件を実際に確かめる"
+  default_prompt: "$project-harness をこの案件に導入して、最初に確かめる成果を一つ選び、検証を実行して。"

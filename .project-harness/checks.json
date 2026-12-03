@@ -1,0 +1,18 @@
+{
+  "checks": [
+    {
+      "name": "新規案件でCSV出力の不具合を検出し、修正後に同じテストが通る",
+      "command": [
+        "python", "tests/test_harness.py",
+        "HarnessTests.test_new_project_detects_broken_csv_and_accepts_fix", "-v"
+      ]
+    },
+    {
+      "name": "既存案件のCIの検証を再利用し、再導入で案件ごとの編集を保持する",
+      "command": [
+        "python", "tests/test_harness.py",
+        "HarnessTests.test_existing_project_reuses_ci_check_and_keeps_local_edits", "-v"
+      ]
+    }
+  ]
+}
