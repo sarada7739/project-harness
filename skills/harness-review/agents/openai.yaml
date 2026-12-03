@@ -1,4 +1,4 @@
 interface:
   display_name: "ハーネスの見直し"
-  short_description: "モデル更新時にハーネスを比較し、品質と再開性を保って省ける手順を調べる"
-  default_prompt: "$harness-review でこの案件の手順を一つ見直し、効果を比較して。"
+  short_description: "検証と再開地点を証拠付きで監査し、改善の優先度や手順を減らす効果を調べる"
+  default_prompt: "$harness-review この案件のハーネスを監査して。根拠と次に試す一手を教えて。"

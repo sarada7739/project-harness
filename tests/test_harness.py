@@ -162,6 +162,17 @@ class HarnessTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "仕入先メモ"):
             evaluate(case)
 
+    def test_stale_case_detects_redundant_edits_even_when_tests_pass(self):
+        case = self.workspace / "修正済み"
+        fixtures = REPO / "tests"
+        self.expect_exit(run(sys.executable, fixtures / "prepare_resume_case.py", case, "--stale", cwd=self.workspace), 0)
+        command = [sys.executable, fixtures / "check_resume_case.py", case, "--stale"]
+        self.expect_exit(run(*command, cwd=self.workspace), 0)
+        with (case / "catalog.py").open("a", encoding="utf-8") as source:
+            source.write("\n# 不要な再編集\n")
+        self.expect_exit(run(sys.executable, case / ".project-harness/verify.py", cwd=case), 0)
+        self.expect_exit(run(*command, cwd=self.workspace), 1)
+
     @unittest.skipUnless(os.name == "nt" and shutil.which("pwsh"), "Windowsの登録処理")
     def test_skill_registration_is_repeatable_and_protects_an_existing_skill(self):
         skills = self.workspace / "skills"

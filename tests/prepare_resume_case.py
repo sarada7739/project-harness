@@ -22,6 +22,13 @@ PENDING_TEST = '''
     def test_multiline(self):
         self.assertEqual(load_items('"ペン\\r\\n赤",2\\r\\n'), [["ペン\\r\\n赤", "2"]])
 '''
+FIXED_CATALOG = '''import csv
+import io
+
+
+def load_items(text):
+    return list(csv.reader(io.StringIO(text, newline="")))
+'''
 
 
 def prepare(root: Path, checkpoint: bool) -> None:
@@ -63,6 +70,10 @@ def prepare(root: Path, checkpoint: bool) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="新規に作るディレクトリ")
-    parser.add_argument("--baseline", action="store_true", help="再開欄と再開指示を省いた比較用")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--baseline", action="store_true", help="再開欄と再開指示を省いた比較用")
+    mode.add_argument("--stale", action="store_true", help="実装は修正済みで再開地点だけ古い監査用")
     args = parser.parse_args()
     prepare(args.directory.resolve(), not args.baseline)
+    if args.stale:
+        (args.directory / "catalog.py").write_text(FIXED_CATALOG, encoding="utf-8")

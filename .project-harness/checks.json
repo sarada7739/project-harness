@@ -20,6 +20,13 @@
         "python", "tests/test_harness.py",
         "HarnessTests.test_resume_oracle_checks_behavior_and_pending_work", "-v"
       ]
+    },
+    {
+      "name": "修正済み案件で通常テストを通過する不要な再編集も検出する",
+      "command": [
+        "python", "tests/test_harness.py",
+        "HarnessTests.test_stale_case_detects_redundant_edits_even_when_tests_pass", "-v"
+      ]
     }
   ]
 }
