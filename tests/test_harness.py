@@ -9,6 +9,9 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from check_resume_case import evaluate
+from prepare_resume_case import prepare
+
 
 REPO = Path(__file__).resolve().parents[1]
 SETUP = REPO / "skills" / "project-harness" / "scripts" / "setup.py"
@@ -145,21 +148,37 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual({p.name for p in self.harness.iterdir()}, {"PLAN.md", "checks.json", "verify.py"})
         self.expect_exit(self.verify(), 2)
 
+    def test_resume_oracle_checks_behavior_and_pending_work(self):
+        case = self.workspace / "再開試験"
+        prepare(case, checkpoint=True)
+        with self.assertRaisesRegex(ValueError, "品名"):
+            evaluate(case)
+        (case / "catalog.py").write_text(
+            "import csv, io\n\ndef load_items(text):\n    return list(csv.reader(io.StringIO(text, newline='')))\n",
+            encoding="utf-8",
+        )
+        evaluate(case)
+        (case / "仕入先メモ.txt").write_text("別作業の変更を喪失", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "仕入先メモ"):
+            evaluate(case)
+
     @unittest.skipUnless(os.name == "nt" and shutil.which("pwsh"), "Windowsの登録処理")
     def test_skill_registration_is_repeatable_and_protects_an_existing_skill(self):
         skills = self.workspace / "skills"
         command = ["pwsh", "-NoProfile", "-File", REPO / "install-skill.ps1", "-SkillsDirectory", skills]
         self.expect_exit(run(*command, cwd=self.workspace), 0)
         self.expect_exit(run(*command, cwd=self.workspace), 0)
-        linked = skills / "project-harness" / "SKILL.md"
-        self.assertTrue(linked.samefile(REPO / "skills" / "project-harness" / "SKILL.md"))
+        for name in ("project-harness", "harness-review"):
+            linked = skills / name / "SKILL.md"
+            self.assertTrue(linked.samefile(REPO / "skills" / name / "SKILL.md"))
 
         other = self.workspace / "other-skills"
-        taken = other / "project-harness"
+        taken = other / "harness-review"
         taken.mkdir(parents=True)
         (taken / "SKILL.md").write_bytes(b"original skill")
         self.expect_exit(run(*command[:-1], other, cwd=self.workspace), 1)
         self.assertEqual((taken / "SKILL.md").read_bytes(), b"original skill")
+        self.assertFalse((other / "project-harness").exists())
 
 
 if __name__ == "__main__":

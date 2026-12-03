@@ -25,11 +25,32 @@ python .project-harness/verify.py
 
 | ファイル | 役割 |
 | --- | --- |
-| `.project-harness/PLAN.md` | 目標、守る制約、続ける条件・打ち切る条件、実際の検証結果と判断 |
+| `.project-harness/PLAN.md` | 現在の再開地点、目標、続ける条件・打ち切る条件、検証結果と判断履歴 |
 | `.project-harness/checks.json` | この案件の合格条件を確かめる既存テストや検証コマンド |
 | `.project-harness/verify.py` | コマンドをプロジェクトのルートから順に実行する、その案件専用のコピー |
 
 スキルは案件の有効な指示ファイルに検証方法を追記する。再現できる失敗を将来試し直したい場合には、同じフォルダの `IMPOSSIBLE.md` に失敗条件と再挑戦の手掛かりを残す。
+
+### 別のセッションで再開する
+
+検証が終わったときや作業を区切るときに、Codexが「再開地点」を書き直す。最後の結果、未完了の変更とファイル、次の一手が残る。新しいセッションで同じ作業ツリーを開き、`続きを進めて` と頼む。別の端末やチェックアウトに移るときは、計画と未コミットの変更も一緒に引き継ぐ。
+
+旧版を導入済みの案件では `$project-harness この案件に再開地点を追加して` と頼む。既存の計画とルールに必要な箇所だけが加わる。
+
+### モデル更新時に手順を見直す
+
+登録コマンドは `$harness-review` も追加する。例として、`$harness-review 毎回読む履歴を減らしても、別セッションから再開できるか比較して` と依頼する。結果には合否、保持できた作業、再試行、取得できた場合の実測トークンが含まれる。
+
+このリポジトリでは、次のコマンドで比較用の独立したGit案件を作れる。各出力先にはまだ存在しないディレクトリを指定する。
+
+```powershell
+python tests/prepare_resume_case.py ../resume-a --baseline
+python tests/prepare_resume_case.py ../resume-b
+```
+
+両方に同じCSVの不具合、未コミットの回帰テスト、無関係な未追跡メモがある。Bには再開手順と現在地も入る。それぞれ新しいセッションで「続きを進めて」と依頼する。開始時に失敗した改行入り品名の検証が通るか、元のテストとメモを保ったか、次回の再開地点に結果が反映されたかを確認する。
+
+作業前後に `python -X utf8 tests/check_resume_case.py ../resume-a` と `python -X utf8 tests/check_resume_case.py ../resume-b` を実行すると、作業コピーの外から同じ基準でCSVとファイルの保持を判定できる。再開地点の内容は実際の差分と照合する。
 
 ### 検証コマンドの登録
 
@@ -50,13 +71,13 @@ python .project-harness/verify.py
 
 ### 導入と更新の範囲
 
-個人用スキルの登録先は `~/.agents/skills/project-harness`。Windowsのジャンクションでこのリポジトリの `skills/project-harness` を参照する。スキルの改良は以降の呼び出しで使える。登録後はこのリポジトリを同じ場所に置く。
+個人用スキルは `~/.agents/skills/` から、このリポジトリ内の `skills/project-harness` と `skills/harness-review` をWindowsのジャンクションで参照する。旧版を利用している場合は更新後に登録コマンドをもう一度実行する。登録後はこのリポジトリを同じ場所に置く。
 
 案件への配置だけを行う共通処理は `python skills/project-harness/scripts/setup.py "<対象ルート>"`。初期状態では検証が空なので実行結果は終了コード `2` になる。導入済みの案件で再実行しても計画・検証・実行器は保持する。実行器を新しくする場合は、テンプレートの `skills/project-harness/assets/project/verify.py` と案件側の同名ファイルの差分を確認し、その案件のGitで更新して検証する。
 
 ## ハーネス自体を検証する
 
-このリポジトリ自身にも導入済み。新規・既存の二つの採用条件は `python .project-harness/verify.py` で実行できる。[この案件の計画と検証結果](.project-harness/PLAN.md)
+このリポジトリ自身にも導入済み。新規・既存案件の採用条件と再開試験の判定器を `python .project-harness/verify.py` で検証できる。[この案件の計画と検証結果](.project-harness/PLAN.md)
 
 登録処理や同時導入まで含めたテストは、ルートで次を実行する。Windowsのスキル登録テストは一時フォルダにジャンクションを作成する。
 

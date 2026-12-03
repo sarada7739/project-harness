@@ -13,6 +13,13 @@
         "python", "tests/test_harness.py",
         "HarnessTests.test_existing_project_reuses_ci_check_and_keeps_local_edits", "-v"
       ]
+    },
+    {
+      "name": "再開試験の独立した検証が、実装の不具合と別作業の変更の消失を検出する",
+      "command": [
+        "python", "tests/test_harness.py",
+        "HarnessTests.test_resume_oracle_checks_behavior_and_pending_work", "-v"
+      ]
     }
   ]
 }
