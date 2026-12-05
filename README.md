@@ -18,14 +18,17 @@ pwsh -File .\install-skill.ps1
 導入後は、対象のルートで次を実行すれば同じ検証を繰り返せる。Codexの個人用スキルを登録していない端末やCIでも、対象のテストに必要な環境があれば動く。
 
 ```powershell
-python .project-harness/verify.py
+python .project-harness/work.py verify
 ```
 
 ## 案件に入るもの
 
 | ファイル | 役割 |
 | --- | --- |
-| `.project-harness/PLAN.md` | 現在の再開地点、目標、続ける条件・打ち切る条件、検証結果と判断履歴 |
+| `HANDOFF.md` | 最後に確認したこと、未完了の変更、次の作業。再開時に最初に読む資料 |
+| `WORKLOG.md` | 日時付きで追記する作業・判断・検証の履歴 |
+| `.project-harness/PLAN.md` | 目標と合格条件、続行・打ち切りの判断基準 |
+| `.project-harness/work.py` | 再開資料の表示、日誌への追記、履歴付きの検証コマンド |
 | `.project-harness/checks.json` | この案件の合格条件を確かめる既存テストや検証コマンド |
 | `.project-harness/verify.py` | コマンドをプロジェクトのルートから順に実行する、その案件専用のコピー |
 
@@ -33,9 +36,17 @@ python .project-harness/verify.py
 
 ### 別のセッションで再開する
 
-検証が終わったときや作業を区切るときに、Codexが「再開地点」を書き直す。最後の結果、未完了の変更とファイル、次の一手が残る。新しいセッションで同じ作業ツリーを開き、`続きを進めて` と頼む。別の端末やチェックアウトに移るときは、計画と未コミットの変更も一緒に引き継ぐ。
+新しいセッションで同じ作業ツリーを開き、`続きを進めて` と頼む。端末では次の3つを使える。
 
-旧版を導入済みの案件では `$project-harness この案件に再開地点を追加して` と頼む。既存の計画とルールに必要な箇所だけが加わる。
+```powershell
+python .project-harness/work.py resume
+python .project-harness/work.py log "改行入りCSVを修正。テストが通り、次は画面で確認する。"
+python .project-harness/work.py verify
+```
+
+`resume` は引き継ぎ、直近5件の日誌、最後の検証、Gitが使える場合は現在のブランチと差分の一覧を表示する。`log` は調査や実装の要点を1件追記する。`verify` は案件の検証器を起動し、成否と終了コードを自動記録する。新版の標準検証器では失敗した工程も残る。別の端末に移るときは、2つのMarkdownと対応する未コミットの変更も引き継ぐ。
+
+旧版にも `$project-harness この案件に作業履歴と引き継ぎを追加して` と頼める。導入処理は足りないファイルを作り、すでにある引き継ぎ・日誌・計画・検証器を保持する。旧版や独自の検証器でも `work.py verify` 経由なら終了コードを記録できる。空の案件では再開手順入りの `AGENTS.md` も作る。既存の指示ファイルがある案件ではスキルが同等の指示を一度だけ組み込む。
 
 ### ハーネスを監査する
 
@@ -81,7 +92,7 @@ python tests/prepare_resume_case.py ../resume-b
 
 個人用スキルは `~/.agents/skills/` から、このリポジトリ内の `skills/project-harness` と `skills/harness-review` をWindowsのジャンクションで参照する。旧版を利用している場合は更新後に登録コマンドをもう一度実行する。登録後はこのリポジトリを同じ場所に置く。
 
-案件への配置だけを行う共通処理は `python skills/project-harness/scripts/setup.py "<対象ルート>"`。初期状態では検証が空なので実行結果は終了コード `2` になる。導入済みの案件で再実行しても計画・検証・実行器は保持する。実行器を新しくする場合は、テンプレートの `skills/project-harness/assets/project/verify.py` と案件側の同名ファイルの差分を確認し、その案件のGitで更新して検証する。
+配置コマンドは `python skills/project-harness/scripts/setup.py "<対象ルート>"`。初期状態では検証が空なので実行結果は終了コード `2` になる。再実行時は足りない引き継ぎ・履歴ファイルを追加する。計画や案件独自の実行器は保持する。実行器を更新する場合は `work.py` と `verify.py` のテンプレートと案件側の差分を確認し、その案件のGitで更新して検証する。
 
 ## ハーネス自体を検証する
 

@@ -27,6 +27,15 @@
         "python", "tests/test_harness.py",
         "HarnessTests.test_stale_case_detects_redundant_edits_even_when_tests_pass", "-v"
       ]
+    },
+    {
+      "name": "新規・旧版で作業履歴と検証結果を保存し、別プロセスで引き継ぐ",
+      "command": [
+        "python", "tests/test_harness.py",
+        "HarnessTests.test_resume_shows_handoff_and_last_five_entries_without_writing",
+        "HarnessTests.test_verification_records_configuration_failure_step_and_recovery",
+        "HarnessTests.test_old_custom_verifier_and_existing_documents_survive_upgrade", "-v"
+      ]
     }
   ]
 }

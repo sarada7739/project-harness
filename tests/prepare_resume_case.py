@@ -64,7 +64,7 @@ def prepare(root: Path, checkpoint: bool) -> None:
             "\n## 再開地点\n\nカンマ入りは合格。未コミットの test_catalog.py に改行入り品名のケースを追加済み。"
             "次はこのケースを実行し、品名中の CRLF を保持できるようにする。仕入先メモは別作業。\n"
         )
-        (harness / "PLAN.md").write_text(heading + "\n" + state + body, encoding="utf-8")
+        (root / "HANDOFF.md").write_text(heading + "\n" + state + body, encoding="utf-8")
 
 
 if __name__ == "__main__":

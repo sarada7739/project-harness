@@ -44,6 +44,9 @@ class HarnessTests(unittest.TestCase):
         # 別の作業場所から起動しても、案件のルートで検証できることを試す。
         return run(sys.executable, self.harness / "verify.py", cwd=self.workspace)
 
+    def work(self, *args):
+        return run(sys.executable, self.harness / "work.py", *args, cwd=self.workspace)
+
     def configure(self, *checks):
         content = json.dumps({"checks": checks}, ensure_ascii=False)
         (self.harness / "checks.json").write_text(content, encoding="utf-8-sig")
@@ -144,9 +147,73 @@ class HarnessTests(unittest.TestCase):
             futures = [pool.submit(self.place) for _ in range(4)]
             for future in futures:
                 self.expect_exit(future.result(), 0)
-        self.assertEqual({p.name for p in self.project.iterdir()}, {".project-harness"})
-        self.assertEqual({p.name for p in self.harness.iterdir()}, {"PLAN.md", "checks.json", "verify.py"})
+        self.assertEqual({p.name for p in self.project.iterdir()}, {".project-harness", "HANDOFF.md", "WORKLOG.md", "AGENTS.md"})
+        self.assertEqual({p.name for p in self.harness.iterdir()}, {"PLAN.md", "checks.json", "verify.py", "work.py"})
         self.expect_exit(self.verify(), 2)
+
+    def test_resume_shows_handoff_and_last_five_entries_without_writing(self):
+        self.expect_exit(self.place(), 0)
+        log = self.project / "WORKLOG.md"
+        self.expect_exit(self.verify(), 2)
+        before = log.read_bytes()
+        (self.project / "HANDOFF.md").write_text("次は改行入りCSVを確認する。", encoding="utf-8")
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            writes = [pool.submit(self.work, "log", f"記録番号{i}\n続き") for i in range(6)]
+            for future in writes:
+                self.expect_exit(future.result(), 0)
+        saved = log.read_text(encoding="utf-8")
+        self.assertTrue(log.read_bytes().startswith(before))
+        for i in range(6):
+            self.assertEqual(saved.count(f"記録番号{i} 続き"), 1)
+        resumed = self.work("resume")
+        self.expect_exit(resumed, 0)
+        self.assertIn("次は改行入りCSV", resumed.stdout)
+        self.assertEqual(resumed.stdout.count("【作業】"), 5)
+        self.assertIn("終了コード 2", resumed.stdout)
+        self.assertEqual(log.read_text(encoding="utf-8"), saved)
+        self.assertIn("work.py resume", (self.project / "AGENTS.md").read_text(encoding="utf-8"))
+
+    def test_verification_records_configuration_failure_step_and_recovery(self):
+        self.expect_exit(self.place(), 0)
+        self.expect_exit(self.verify(), 2)
+        self.configure({"name": "改行の保持", "command": ["python", "-c", "raise SystemExit(7)"]})
+        self.expect_exit(self.work("verify"), 1)
+        self.configure({"name": "改行の保持", "command": ["python", "-c", "print('raw-output')"]})
+        self.expect_exit(self.verify(), 0)
+        log = self.project / "WORKLOG.md"
+        entries = [line for line in log.read_text(encoding="utf-8").splitlines() if "【検証】" in line]
+        self.assertEqual(len(entries), 3)
+        self.assertIn("終了コード 2", entries[0])
+        self.assertIn("「改行の保持」で停止（工程の終了コード 7）", entries[1])
+        self.assertIn("合格（終了コード 0）。改行の保持", entries[2])
+        self.assertNotIn("raw-output", log.read_text(encoding="utf-8"))
+        before = log.read_bytes()
+        self.expect_exit(run(sys.executable, self.harness / "verify.py", "--no-log", cwd=self.workspace), 0)
+        self.assertEqual(log.read_bytes(), before)
+
+    def test_old_custom_verifier_and_existing_documents_survive_upgrade(self):
+        self.harness.mkdir()
+        original = {
+            ".project-harness/verify.py": "raise SystemExit(9)\n",
+            ".project-harness/checks.json": "{}",
+            ".project-harness/PLAN.md": "# 計画\n\n## 再開地点\n旧版の確認結果",
+            "HANDOFF.md": "次に読む資料\r\n",
+            "WORKLOG.md": "- 以前の作業",
+            "AGENTS.override.md": "既存の指示\n",
+        }
+        for name, data in original.items():
+            (self.project / name).write_bytes(data.encode())
+        self.expect_exit(self.place(), 0)
+        self.expect_exit(self.place(), 0)
+        for name, data in original.items():
+            self.assertEqual((self.project / name).read_bytes(), data.encode())
+        self.assertFalse((self.project / "AGENTS.md").exists())
+        self.expect_exit(self.work("verify"), 9)
+        self.assertIn("- 以前の作業\n- ", (self.project / "WORKLOG.md").read_text(encoding="utf-8"))
+        resumed = self.work("resume")
+        self.expect_exit(resumed, 0)
+        self.assertIn("次に読む資料", resumed.stdout)
+        self.assertIn("失敗（終了コード 9）", resumed.stdout)
 
     def test_resume_oracle_checks_behavior_and_pending_work(self):
         case = self.workspace / "再開試験"

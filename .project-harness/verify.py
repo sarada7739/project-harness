@@ -30,14 +30,14 @@ def load_checks(path: Path) -> list[tuple[str, list[str]]]:
     return result
 
 
-def main() -> int:
+def run_checks() -> tuple[int, str]:
     harness = Path(__file__).resolve().parent
     try:
         checks = load_checks(harness / "checks.json")
         os.chdir(harness.parent)
     except (OSError, ValueError) as error:
         print(f"検証を開始できません。{error}", file=sys.stderr)
-        return 2
+        return 2, "checks.json の設定または検証先を確認してください。"
 
     for name, command in checks:
         print(f"検証中　{name}", flush=True)
@@ -45,19 +45,38 @@ def main() -> int:
         program = sys.executable if command[0] == "python" else shutil.which(command[0])
         if not program:
             print(f"起動できません。「{command[0]}」のパスを確認してください。", file=sys.stderr)
-            return 2
+            return 2, f"「{name}」を起動できません。"
         try:
             completed = subprocess.run([program, *command[1:]], check=False)
         except OSError as error:
             print(f"「{name}」を起動できません。{error}", file=sys.stderr)
-            return 2
+            return 2, f"「{name}」を起動できません。"
         if completed.returncode:
             print(f"不合格　{name}（終了コード {completed.returncode}）", file=sys.stderr)
-            return 1
+            return 1, f"「{name}」で停止（工程の終了コード {completed.returncode}）。"
         print(f"合格　{name}", flush=True)
 
     print(f"全 {len(checks)} 件の検証に合格しました。")
-    return 0
+    return 0, "、".join(name for name, _ in checks)
+
+
+def main() -> int:
+    # 子の検証コマンドには親が使う結果ファイルの場所を渡さない。
+    destination = os.environ.pop("PROJECT_HARNESS_RESULT_DIR", None)
+    code, detail = run_checks()
+    try:
+        if destination:
+            with (Path(destination) / "result.txt").open("x", encoding="utf-8") as receipt:
+                receipt.write(detail)
+        elif "--no-log" not in sys.argv[1:]:
+            sys.dont_write_bytecode = True
+            from work import record
+            outcome = "合格" if code == 0 else "失敗"
+            record("検証", f"{outcome}（終了コード {code}）。{detail}")
+    except (OSError, ValueError) as error:
+        print(f"検証結果を記録できません。{error}", file=sys.stderr)
+        return code or 2
+    return code
 
 
 if __name__ == "__main__":
